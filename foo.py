@@ -1,5 +1,7 @@
 import redis
-cli = redis.Redis()
+cli = redis.Redis(decode_responses=True)
 cli.set('a', 'hello')
-cli.get('a')
+foo = cli.get('a')
+print(foo)
+
 

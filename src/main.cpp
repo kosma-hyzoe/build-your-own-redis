@@ -7,17 +7,28 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <signal.h>
 
 
 using std::cout;
 using std::string;
 
+
+volatile sig_atomic_t loop;
+
+int server_fd;
+void sighandler(int snum)
+{
+    close(server_fd);
+}
+
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
+  signal(SIGINT, sighandler);
   std::cout << std::unitbuf;
   std::cerr << std::unitbuf;
 
-  int server_fd = socket(AF_INET, SOCK_STREAM, 0);
+  server_fd = socket(AF_INET, SOCK_STREAM, 0);
   if (server_fd < 0) {
    std::cerr << "Failed to create server socket\n";
    return 1;
@@ -56,7 +67,10 @@ int main(int argc, char **argv) {
   std::cout << "Client connected\n";
 
   const char *response = "+PONG\r\n";
+  while (true) {
   send(client_fd, response, strlen(response), 0);
+  sleep(1);
+  }
 
   close(server_fd);
 
