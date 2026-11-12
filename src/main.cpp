@@ -58,15 +58,7 @@ int main(int argc, char **argv) {
   const char *response = "+PONG\r\n";
   send(client_fd, response, strlen(response), 0);
 
-
-  try {
-    while (1) {
-     sleep(1);
-    }
-  } catch (std::exception &e) {
-    cout << e.what();
-    close(server_fd);
-  }
+  close(server_fd);
 
   return 0;
 }
