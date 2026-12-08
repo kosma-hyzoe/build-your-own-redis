@@ -86,6 +86,7 @@ int main(int argc, char **argv) {
             if (buffer[i] == '\r' && buffer[i + 1] == '\n')
                 send(client_fd, response, strlen(response), 0);
         }
+        close(client_fd);
     }
 
     close(server_fd);
