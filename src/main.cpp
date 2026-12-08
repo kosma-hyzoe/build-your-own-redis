@@ -64,22 +64,22 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    struct sockaddr_in client_addr;
-    int client_addr_len = sizeof(client_addr);
-    std::cout << "Waiting for a client to connect...\n";
-
-    int client_fd = -1;
-    while (client_fd == -1) {
-        client_fd =
-            accept(server_fd, (struct sockaddr *)&client_addr, (socklen_t *)&client_addr_len);
-    }
-    std::cout << "Client connected.\n";
 
     // Reading client data
-
+    struct sockaddr_in client_addr;
+    int client_addr_len = sizeof(client_addr);
     char buffer[BUFSIZE];
     const char *response = "+PONG\r\n";
+
     while (!interrupted) {
+        std::cout << "Waiting for a client to connect...\n";
+
+        int client_fd = -1;
+        while (client_fd == -1) {
+            client_fd =
+                accept(server_fd, (struct sockaddr *)&client_addr, (socklen_t *)&client_addr_len);
+        }
+        std::cout << "Client connected.\n";
         int bytes_recieved = recv(client_fd, buffer, sizeof(buffer), 0);
 
         for (int i = 0; i < (bytes_recieved - 1); i++) {
@@ -87,6 +87,7 @@ int main(int argc, char **argv) {
                 send(client_fd, response, strlen(response), 0);
         }
         close(client_fd);
+        std::cout << "Response sent, client closed.\n";
     }
 
     close(server_fd);
