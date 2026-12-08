@@ -1,78 +1,94 @@
-#include <iostream>
-#include <cstdlib>
-#include <string>
-#include <cstring>
-#include <unistd.h>
-#include <sys/types.h>
-#include <sys/socket.h>
 #include <arpa/inet.h>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
 #include <netdb.h>
 #include <signal.h>
+#include <string>
+#include <sys/socket.h>
+#include <sys/types.h>
+#include <unistd.h>
 
-
+#define BUFSIZE 1024
 using std::cout;
 using std::string;
 
-
-volatile sig_atomic_t loop;
+volatile sig_atomic_t interrupted = 0;
 
 int server_fd;
-void sighandler(int snum)
-{
-    close(server_fd);
+void sighandler(int snum) {
+    interrupted = 1;
 }
 
 int main(int argc, char **argv) {
-  // Flush after every std::cout / std::cerr
-  signal(SIGINT, sighandler);
-  std::cout << std::unitbuf;
-  std::cerr << std::unitbuf;
+    // Flush after every std::cout / std::cerr
+    signal(SIGINT, sighandler);
+    std::cout << std::unitbuf;
+    std::cerr << std::unitbuf;
 
-  server_fd = socket(AF_INET, SOCK_STREAM, 0);
-  if (server_fd < 0) {
-   std::cerr << "Failed to create server socket\n";
-   return 1;
-  }
+    server_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (server_fd < 0) {
+        std::cerr << "Failed to create server socket\n";
+        return 1;
+    }
 
-  // Since the tester restarts your program quite often, setting SO_REUSEADDR
-  // ensures that we don't run into 'Address already in use' errors
-  int reuse = 1;
-  if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0) {
-    std::cerr << "setsockopt failed\n";
-    return 1;
-  }
+    // Since the tester restarts your program quite often, setting SO_REUSEADDR
+    // ensures that we don't run into 'Address already in use' errors
+    int reuse = 1;
+    if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0) {
+        std::cerr << "setsockopt failed\n";
+        return 1;
+    }
+    timeval tv{};
+    tv.tv_sec = 2;
+    tv.tv_usec = 0;
+    if (setsockopt(server_fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv)) < 0) {
+        std::cerr << "setsockopt failed\n";
+        return 1;
+    }
 
-  struct sockaddr_in server_addr;
-  server_addr.sin_family = AF_INET;
-  server_addr.sin_addr.s_addr = INADDR_ANY;
-  server_addr.sin_port = htons(6379);
+    // Socket init
+    struct sockaddr_in server_addr;
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_addr.s_addr = INADDR_ANY;
+    server_addr.sin_port = htons(6379);
 
-  if (bind(server_fd, (struct sockaddr *) &server_addr, sizeof(server_addr)) != 0) {
-    std::cerr << "Failed to bind to port 6379\n";
-    return 1;
-  }
+    if (bind(server_fd, (struct sockaddr *)&server_addr, sizeof(server_addr)) != 0) {
+        std::cerr << "Failed to bind to port 6379\n";
+        return 1;
+    }
 
-  int connection_backlog = 5;
-  if (listen(server_fd, connection_backlog) != 0) {
-    std::cerr << "listen failed\n";
-    return 1;
-  }
+    int connection_backlog = 5;
+    if (listen(server_fd, connection_backlog) != 0) {
+        std::cerr << "listen failed\n";
+        return 1;
+    }
 
-  struct sockaddr_in client_addr;
-  int client_addr_len = sizeof(client_addr);
-  std::cout << "Waiting for a client to connect...\n";
+    struct sockaddr_in client_addr;
+    int client_addr_len = sizeof(client_addr);
+    std::cout << "Waiting for a client to connect...\n";
 
-  int client_fd = accept(server_fd, (struct sockaddr *) &client_addr,
-                        (socklen_t *) &client_addr_len);
-  std::cout << "Client connected\n";
+    int client_fd = -1;
+    while (client_fd == -1) {
+        client_fd =
+            accept(server_fd, (struct sockaddr *)&client_addr, (socklen_t *)&client_addr_len);
+    }
+    std::cout << "Client connected.\n";
 
-  const char *response = "+PONG\r\n";
-  while (true) {
-  send(client_fd, response, strlen(response), 0);
-  sleep(1);
-  }
+    // Reading client data
 
-  close(server_fd);
+    char buffer[BUFSIZE];
+    const char *response = "+PONG\r\n";
+    while (!interrupted) {
+        int bytes_recieved = recv(client_fd, buffer, sizeof(buffer), 0);
 
-  return 0;
+        for (int i = 0; i < (bytes_recieved - 1); i++) {
+            if (buffer[i] == '\r' && buffer[i + 1] == '\n')
+                send(client_fd, response, strlen(response), 0);
+        }
+    }
+
+    close(server_fd);
+
+    return 0;
 }
