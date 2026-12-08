@@ -80,11 +80,15 @@ int main(int argc, char **argv) {
                 accept(server_fd, (struct sockaddr *)&client_addr, (socklen_t *)&client_addr_len);
         }
         std::cout << "Client connected.\n";
-        int bytes_recieved = recv(client_fd, buffer, sizeof(buffer), 0);
+        while (true) {
+            int bytes_received = recv(client_fd, buffer, sizeof(buffer), 0);
+            if (bytes_received <= 0)
+                break;
 
-        for (int i = 0; i < (bytes_recieved - 1); i++) {
-            if (buffer[i] == '\r' && buffer[i + 1] == '\n')
-                send(client_fd, response, strlen(response), 0);
+            // For this stage, each received request is a PING request.
+            // Do not respond once per CRLF: RESP requests contain multiple
+            // CRLF sequences.
+            send(client_fd, response, strlen(response), 0);
         }
         close(client_fd);
         std::cout << "Response sent, client closed.\n";
