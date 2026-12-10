@@ -10,11 +10,14 @@ void sighandler(int) {
 }
 
 int main() {
-    struct sigaction action {};
+    struct sigaction action {}; // todo: study
     action.sa_handler = sighandler;
     sigemptyset(&action.sa_mask);
     action.sa_flags = 0;
-    sigaction(SIGINT, &action, nullptr);
+    if (sigaction(SIGINT, &action, nullptr) == -1) {
+        LOGE("Failed to install SIGINT handler");
+        return 1;
+    }
 
     Server server;
     if (server.setup()) {

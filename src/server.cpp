@@ -60,6 +60,7 @@ int Server::setup() {
     if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0) {
         std::cerr << "setsockopt failed\n";
         close(server_fd);
+        server_fd = -1;
         return 1;
     }
 
@@ -68,6 +69,7 @@ int Server::setup() {
     if (setsockopt(server_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
         std::cerr << "setsockopt failed\n";
         close(server_fd);
+        server_fd = -1;
         return 1;
     }
 
@@ -79,12 +81,14 @@ int Server::setup() {
     if (bind(server_fd, reinterpret_cast<sockaddr *>(&server_addr), sizeof(server_addr)) != 0) {
         std::cerr << "Failed to bind to port 6379\n";
         close(server_fd);
+        server_fd = -1;
         return 1;
     }
 
     if (listen(server_fd, 5) != 0) {
         std::cerr << "listen failed\n";
         close(server_fd);
+        server_fd = -1;
         return 1;
     }
     return 0;
@@ -98,31 +102,45 @@ void Server::listenForClients() {
         int client_fd =
             accept(server_fd, reinterpret_cast<sockaddr *>(&client_addr), &client_addr_len);
         if (client_fd < 0) {
-            if (errno == EINTR && interrupted)
-                break;
-            continue;
+            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK ||
+                errno == ECONNABORTED)
+                continue;
+            LOGE("accept failed: {}", std::strerror(errno));
+            break;
         }
-        {
+        try {
             std::lock_guard lock(clients_mutex);
             clients.emplace(client_fd);
+            client_threads.emplace_back([this, client_fd] { handleClient(client_fd); });
+        } catch (const std::exception &error) {
+            {
+                std::lock_guard lock(clients_mutex);
+                clients.erase(client_fd);
+            }
+            close(client_fd);
+            LOGE("Failed to start client worker: {}", error.what());
+            break;
         }
-        client_threads.emplace_back([this, client_fd] { handleClient(client_fd); });
         LOG("Client {} added", client_fd);
     }
 }
 
 int Server::handleClient(int fd) {
     char buffer[BUFF_SIZE];
-    while (true) {
-        int bytes_received = recv(fd, buffer, sizeof(buffer), 0);
-        if (bytes_received <= 0)
-            break;
+    try {
+        while (true) {
+            int bytes_received = recv(fd, buffer, sizeof(buffer), 0);
+            if (bytes_received <= 0)
+                break;
 
-        const Command cmd = protocol::parseCommand(buffer, bytes_received);
-        RespValue respValue = protocol::processCommand(cmd);
-        std::string dump = protocol::dumpResp(respValue);
-        if (!dump.empty())
-            send(fd, dump.c_str(), dump.size(), 0);
+            const Command cmd = protocol::parseCommand(buffer, bytes_received);
+            RespValue respValue = protocol::processCommand(cmd);
+            std::string dump = protocol::dumpResp(respValue);
+            if (!dump.empty())
+                send(fd, dump.data(), dump.size(), MSG_NOSIGNAL); // todo:: study
+        }
+    } catch (const std::exception &error) {
+        std::fprintf(stderr, "Client error: %s\n", error.what());
     }
     {
         std::lock_guard lock(clients_mutex);

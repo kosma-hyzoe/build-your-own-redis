@@ -7,6 +7,8 @@
 #include <unordered_set>
 #include <vector>
 
+#include "common.hpp"
+
 using std::vector;
 using std::string;
 class Server {
@@ -17,7 +19,6 @@ class Server {
 
   private:
     const int BUFF_SIZE = 1024;
-    const std::string SEP = "\r\n";
     const std::string RESPONSE = "+PONG" + SEP;
 
     int server_fd = -1;
