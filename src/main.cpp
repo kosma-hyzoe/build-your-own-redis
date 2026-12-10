@@ -10,6 +10,21 @@ using std::cerr;
 
 volatile sig_atomic_t interrupted = 0;
 
+struct RespValue {
+    enum class Type {
+        SimpleString,
+        BulkString,
+        Array,
+        Integer,
+        Null,
+        Error
+    };
+
+    Type type;
+    std::string value;
+    std::vector<RespValue> elements;
+};
+
 int server_fd;
 void sighandler(int snum) {
     interrupted = 1;
