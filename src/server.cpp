@@ -23,7 +23,6 @@ using std::vector;
 Server::~Server() {
     if (server_fd != -1) {
         close(server_fd);
-        server_fd = -1;
     }
 
     {
@@ -36,6 +35,12 @@ Server::~Server() {
     // Joining waits for workers to finish before clients and clients_mutex
     // are destroyed.
     client_threads.clear();
+
+    std::lock_guard lock(clients_mutex);
+    for (auto client_fd : clients) {
+        close(client_fd);
+    }
+    clients.clear();
 }
 
 int Server::setup() {
