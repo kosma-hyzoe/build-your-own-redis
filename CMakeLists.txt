@@ -24,6 +24,7 @@ find_package(asio CONFIG REQUIRED)
 add_executable(redis
         src/main.cpp
         src/server.cpp
+        src/server.hpp
         src/common.hpp
         src/protocol.cpp
         src/protocol.hpp)

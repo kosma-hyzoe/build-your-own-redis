@@ -87,95 +87,6 @@ void Server::listenForClients() {
     }
 }
 
-int Server::run() {
-    return 0;
-}
-std::vector<string> Server::processEcho(std::string_view ss, int sz) {
-    vector<string> ret;
-    string el;
-    string lenStr;
-    size_t sepIdx;
-    int len = 0;
-
-    sepIdx = ss.find("ECHO" + SEP);
-    ss.remove_prefix(sepIdx + 6); // removes $4/r/nECHO/r/n
-    for (int _ = 1; _ <= sz - 1; _++) {
-        // decode $<n>
-        sepIdx = ss.find(SEP);
-        len = std::stoi(string(ss.substr(1, sepIdx)));
-        ss.remove_prefix(sepIdx + 2);  // removes $<n>\r\n
-
-        // decode <word> of length <n>
-        el = ss.substr(0, len);
-        ret.emplace_back(el);
-        ss.remove_prefix(len + 2);  // removes <word>\r\n
-    }
-    return ret;
-}
-
-const string Server::parseRespArray(char *s, int bytes_received) {
-    std::string_view str(s, bytes_received);
-    str.remove_prefix(1);  // removes *
-    int sepIdx = str.find(SEP);
-
-    string szStr = std::string(str.substr(0, sepIdx));
-    int sz = std::stoi(szStr);
-    str.remove_prefix(sepIdx + 2);  // removes <n>\r\n
-
-    std::string_view ss(s);
-    string cmd;
-    // decode $<n>
-    sepIdx = ss.find(SEP);
-    int len = std::stoi(string(ss.substr(1, sepIdx)));
-    ss.remove_prefix(sepIdx + 2);  // removes $<n>\r\n
-
-    // decode <cmd> of length <n>
-    cmd = ss.substr(0, len);
-    ss.remove_prefix(len + 2);  // removes <cmd>\r\n
-
-    std::transform(  // bruh i hate cpp
-        cmd.begin(),
-        cmd.end(),
-        cmd.begin(),
-        [](unsigned char c) { return std::toupper(c); });
-    if (cmd.contains("PING"))
-        return "$4\r\nPONG\r\n";
-
-    vector<string> elements;
-    if (ss.contains("ECHO"))
-        elements = processEcho(ss, sz);
-    if (elements.empty())
-        return "$-1\r\n";
-
-    string ret;
-    if (elements.size() > 1)
-        ret = std::format("*${}\r\n", elements.size());  // todo: .reserve()
-
-    for (auto &str : elements) {
-        ret.append(std::format("${}\r\n{}\r\n", str.size(), str));
-    }
-    return ret;
-}
-
-std::string Server::parseSimpleString(char *s, int bytes_received) {
-    string str(s, bytes_received);
-    if (str.contains("PING"))
-        return RESPONSE;
-    return {};
-}
-
-string Server::parseRESP(const std::vector<string> &arr) {
-    if (arr.empty())
-        return "$-1\r\n";
-    if (arr.size() == 1)
-        return format("+${}\r\n\{}\r\n", arr[0].size(), arr[0]);
-
-    string ret = std::format("*${}\r\n", arr.size());  // todo: .reserve()
-    for (auto &str : arr) {
-        ret.append(std::format("${}\r\n{}\r\n", str.size(), str));
-    }
-    return ret;
-}
 int Server::handleClient(int fd) {
     char buffer[BUFF_SIZE];
     while (true) {
@@ -183,11 +94,78 @@ int Server::handleClient(int fd) {
         if (bytes_received <= 0)
             break;
 
-        auto res = parseRespArray(buffer, bytes_received);
-        LOG("{}", res);
-        if (!res.empty())
-            send(fd, res.c_str(), res.size(), 0);
+        const Command cmd = parseCommand(buffer, bytes_received);
+        RespValue respValue = processCommand(cmd);
+        std::string dump = dumpResp(respValue);
+        if (!dump.empty())
+            send(fd, dump.c_str(), dump.size(), 0);
     }
-    close(fd);
+    clients.erase(fd);
     return 0;
+}
+
+Command Server::parseCommand(char *buffer, size_t bytes_recieved) {
+    Command command;
+
+    std::string_view sv(buffer, bytes_recieved);
+    sv.remove_prefix(1);  // removes *
+    int sepIdx = sv.find(SEP);
+
+    string szStr = std::string(sv.substr(0, sepIdx));
+    int sz = std::stoi(szStr); // decode *<n>
+    sv.remove_prefix(sepIdx + 2);  // removes <n>\r\n
+
+    // decode $<m>
+    sepIdx = sv.find(SEP);
+    int len = std::stoi(string(sv.substr(1, sepIdx)));
+    sv.remove_prefix(sepIdx + 2);  // removes $<m>\r\n
+
+    // decode <cmd> of length <m>
+    command.name = sv.substr(0, len);
+    //sv.remove_prefix(len + 2);  // removes <cmd>\r\n
+    std::transform(  // bruh i hate cpp
+        command.name.begin(),
+        command.name.end(),
+        command.name.begin(),
+        [](unsigned char c) { return std::toupper(c); });
+    sv.remove_prefix(len + 2);  // removes <cmd>\r\n
+    if (sv.empty())
+        return command;
+
+    command.args.reserve(sz - 1);
+    string arg;
+    for (int _ = 1; _ <= sz - 1; _++) {
+        // decode $<n>
+        sepIdx = sv.find(SEP);
+        len = std::stoi(string(sv.substr(1, sepIdx)));
+        sv.remove_prefix(sepIdx + 2);  // removes $<n>\r\n
+
+        // decode <arg> of length <n>
+        arg = sv.substr(0, len);
+        command.args.emplace_back(arg);
+        sv.remove_prefix(len + 2);  // removes <arg>\r\n
+    }
+    return command;
+}
+
+RespValue Server::processCommand(const Command &command) {
+    if (command.name == "ECHO")
+        return processEcho(command);
+    if (command.name == "PING")
+        return RespValue{RespValue::Type::SimpleString, "PONG"};
+    return RespValue{RespValue::Type::Null};
+}
+
+std::string Server::dumpResp(const RespValue &value) {
+    if (value.type == RespValue::Type::BulkString)
+        return std::format("${}\r\n{}\r\n", value.value.size(), value.value);
+    if (value.type == RespValue::Type::SimpleString)
+        return std::format("+{}\r\n", value.value);
+    return "$-1\r\n";
+}
+
+RespValue Server::processEcho(Command cmd) {
+    auto ret = RespValue{RespValue::Type::BulkString};
+    ret.value = cmd.args[0];
+    return ret;
 }
