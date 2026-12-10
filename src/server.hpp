@@ -2,6 +2,7 @@
 
 #include <string>
 #include <thread>
+#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -41,6 +42,7 @@ class Server {
     int server_fd = -1;
     vector<std::jthread> client_threads;
     std::unordered_set<int> clients;
+    std::mutex clients_mutex;
 
     int handleClient(int fd);
 

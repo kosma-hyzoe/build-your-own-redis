@@ -21,10 +21,21 @@ using std::string;
 using std::vector;
 
 Server::~Server() {
-    close(server_fd);
-    for (auto client_fd : clients) {
-        close(client_fd);
+    if (server_fd != -1) {
+        close(server_fd);
+        server_fd = -1;
     }
+
+    {
+        std::lock_guard lock(clients_mutex);
+        for (auto client_fd : clients) {
+            shutdown(client_fd, SHUT_RDWR);
+        }
+    }
+
+    // Joining waits for workers to finish before clients and clients_mutex
+    // are destroyed.
+    client_threads.clear();
 }
 
 int Server::setup() {
@@ -81,7 +92,10 @@ void Server::listenForClients() {
             accept(server_fd, reinterpret_cast<sockaddr *>(&client_addr), &client_addr_len);
         if (client_fd < 0)
             continue;
-        clients.emplace(client_fd);
+        {
+            std::lock_guard lock(clients_mutex);
+            clients.emplace(client_fd);
+        }
         client_threads.emplace_back([this, client_fd] { handleClient(client_fd); });
         LOG("Client {} added", client_fd);
     }
@@ -100,7 +114,11 @@ int Server::handleClient(int fd) {
         if (!dump.empty())
             send(fd, dump.c_str(), dump.size(), 0);
     }
-    clients.erase(fd);
+    {
+        std::lock_guard lock(clients_mutex);
+        clients.erase(fd);
+    }
+    close(fd);
     return 0;
 }
 
