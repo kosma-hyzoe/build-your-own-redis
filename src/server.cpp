@@ -90,10 +90,18 @@ int Server::run() {
 int Server::handleClient(int fd) {
     char buffer[BUFF_SIZE];
     while (true) {
-        int bytes_recieved = recv(fd, buffer, sizeof(buffer), 0);
-        for (int i = 0; i < (bytes_recieved - 1); i++) {
-            if (buffer[i] == '\r' && buffer[i + 1] == '\n')
-                send(fd, RESPONSE, strlen(RESPONSE), 0);
+        int bytes_received = recv(fd, buffer, sizeof(buffer), 0);
+        if (bytes_received <= 0)
+            break;
+        std::string_view request(buffer, bytes_received);
+        if (request.find("PING") != std::string_view::npos) {
+            send(fd, RESPONSE, strlen(RESPONSE), 0);
         }
+
+        //int bytes_recieved = recv(fd, buffer, sizeof(buffer), 0);
+        //for (int i = 0; i < (bytes_recieved - 1); i++) {
+        //    if (buffer[i] == '\r' && buffer[i + 1] == '\n')
+        //        send(fd, RESPONSE, strlen(RESPONSE), 0);
+        //}
     }
 }
