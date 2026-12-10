@@ -42,7 +42,6 @@ Server::~Server() {
     }
     clients.clear();
 }
-
 int Server::setup() {
     std::cout << std::unitbuf;
     std::cerr << std::unitbuf;
@@ -113,9 +112,9 @@ int Server::handleClient(int fd) {
         if (bytes_received <= 0)
             break;
 
-        const Command cmd = parseCommand(buffer, bytes_received);
-        RespValue respValue = processCommand(cmd);
-        std::string dump = dumpResp(respValue);
+        const Command cmd = protocol::parseCommand(buffer, bytes_received);
+        RespValue respValue = protocol::processCommand(cmd);
+        std::string dump = protocol::dumpResp(respValue);
         if (!dump.empty())
             send(fd, dump.c_str(), dump.size(), 0);
     }
@@ -125,70 +124,4 @@ int Server::handleClient(int fd) {
     }
     close(fd);
     return 0;
-}
-
-Command Server::parseCommand(char *buffer, size_t bytes_recieved) {
-    Command command;
-
-    std::string_view sv(buffer, bytes_recieved);
-    sv.remove_prefix(1);  // removes *
-    int sepIdx = sv.find(SEP);
-
-    string szStr = std::string(sv.substr(0, sepIdx));
-    int sz = std::stoi(szStr); // decode *<n>
-    sv.remove_prefix(sepIdx + 2);  // removes <n>\r\n
-
-    // decode $<m>
-    sepIdx = sv.find(SEP);
-    int len = std::stoi(string(sv.substr(1, sepIdx)));
-    sv.remove_prefix(sepIdx + 2);  // removes $<m>\r\n
-
-    // decode <cmd> of length <m>
-    command.name = sv.substr(0, len);
-    //sv.remove_prefix(len + 2);  // removes <cmd>\r\n
-    std::transform(  // bruh i hate cpp
-        command.name.begin(),
-        command.name.end(),
-        command.name.begin(),
-        [](unsigned char c) { return std::toupper(c); });
-    sv.remove_prefix(len + 2);  // removes <cmd>\r\n
-    if (sv.empty())
-        return command;
-
-    command.args.reserve(sz - 1);
-    string arg;
-    for (int _ = 1; _ <= sz - 1; _++) {
-        // decode $<n>
-        sepIdx = sv.find(SEP);
-        len = std::stoi(string(sv.substr(1, sepIdx)));
-        sv.remove_prefix(sepIdx + 2);  // removes $<n>\r\n
-
-        // decode <arg> of length <n>
-        arg = sv.substr(0, len);
-        command.args.emplace_back(arg);
-        sv.remove_prefix(len + 2);  // removes <arg>\r\n
-    }
-    return command;
-}
-
-RespValue Server::processCommand(const Command &command) {
-    if (command.name == "ECHO")
-        return processEcho(command);
-    if (command.name == "PING")
-        return RespValue{RespValue::Type::SimpleString, "PONG"};
-    return RespValue{RespValue::Type::Null};
-}
-
-std::string Server::dumpResp(const RespValue &value) {
-    if (value.type == RespValue::Type::BulkString)
-        return std::format("${}\r\n{}\r\n", value.value.size(), value.value);
-    if (value.type == RespValue::Type::SimpleString)
-        return std::format("+{}\r\n", value.value);
-    return "$-1\r\n";
-}
-
-RespValue Server::processEcho(Command cmd) {
-    auto ret = RespValue{RespValue::Type::BulkString};
-    ret.value = cmd.args[0];
-    return ret;
 }

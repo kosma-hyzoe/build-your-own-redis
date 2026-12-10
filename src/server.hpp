@@ -7,25 +7,6 @@
 #include <unordered_set>
 #include <vector>
 
-struct Command {
-    std::string name;
-    std::vector<std::string> args;
-};
-struct RespValue {
-    enum class Type {
-        SimpleString,
-        BulkString,
-        Array,
-        Integer,
-        Null,
-        Error
-    };
-
-    Type type;
-    std::string value;
-    std::vector<RespValue> values;
-};
-
 using std::vector;
 using std::string;
 class Server {
@@ -45,11 +26,5 @@ class Server {
     std::mutex clients_mutex;
 
     int handleClient(int fd);
-
-    Command parseCommand(char *buffer, size_t bytes_recieved);
-    RespValue processCommand(const Command& command);
-    std::string dumpResp(const RespValue& value);
-
-    RespValue processEcho(Command cmd);
 
 };

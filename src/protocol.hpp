@@ -1,14 +1,31 @@
-//
-// Created by kosma on 10/12/2026.
-//
+#pragma once
 
-#ifndef REDIS_STARTER_CPP_PROTOCOL_H
-#define REDIS_STARTER_CPP_PROTOCOL_H
+#include <cstddef>
 #include <string>
+#include <vector>
 
-std::string handleCmd(std::string);
+struct Command {
+    std::string name;
+    std::vector<std::string> args;
+};
 
-std::string handleEcho(std::string);
-std::string handlePing(std::string);
+struct RespValue {
+    enum class Type {
+        SimpleString,
+        BulkString,
+        Array,
+        Integer,
+        Null,
+        Error
+    };
 
-#endif  // REDIS_STARTER_CPP_PROTOCOL_H
+    Type type;
+    std::string value;
+    std::vector<RespValue> values;
+};
+
+namespace protocol {
+Command parseCommand(const char *buffer, std::size_t bytes_received);
+RespValue processCommand(const Command &command);
+std::string dumpResp(const RespValue &value);
+}  // namespace protocol
