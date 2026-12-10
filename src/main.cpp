@@ -2,24 +2,24 @@
 #include "common.hpp"
 
 #include <csignal>
-#include <future>
-#include <iostream>
 
-using std::cout;
-using std::cerr;
+volatile std::sig_atomic_t interrupted = 0;
 
-volatile sig_atomic_t interrupted = 0;
-
-int server_fd;
-void sighandler(int snum) {
+void sighandler(int) {
     interrupted = 1;
 }
 
-int main(int argc, char **argv) {
-    signal(SIGINT, sighandler);
+int main() {
+    struct sigaction action {};
+    action.sa_handler = sighandler;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = 0;
+    sigaction(SIGINT, &action, nullptr);
 
     Server server;
-    if (server.setup())
+    if (server.setup()) {
         LOGE("Server setup failed");
+        return 1;
+    }
     server.listenForClients();
 }

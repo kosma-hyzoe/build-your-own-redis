@@ -4,6 +4,7 @@
 #include "protocol.hpp"
 
 #include <arpa/inet.h>
+#include <cerrno>
 #include <csignal>
 #include <cstring>
 #include <future>
@@ -14,8 +15,9 @@
 
 namespace {
 constexpr int kBufferSize = 1024;
-volatile std::sig_atomic_t interrupted = 0;
 }  // namespace
+
+extern volatile std::sig_atomic_t interrupted;
 
 using std::string;
 using std::vector;
@@ -91,11 +93,15 @@ int Server::setup() {
 void Server::listenForClients() {
     sockaddr_in client_addr{};
     socklen_t client_addr_len = sizeof(client_addr);
-    while (true) {
+    while (!interrupted) {
+        client_addr_len = sizeof(client_addr);
         int client_fd =
             accept(server_fd, reinterpret_cast<sockaddr *>(&client_addr), &client_addr_len);
-        if (client_fd < 0)
+        if (client_fd < 0) {
+            if (errno == EINTR && interrupted)
+                break;
             continue;
+        }
         {
             std::lock_guard lock(clients_mutex);
             clients.emplace(client_fd);
