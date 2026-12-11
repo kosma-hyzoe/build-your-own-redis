@@ -15,7 +15,7 @@
 
 namespace {
 constexpr int kBufferSize = 1024;
-}  // namespace
+} // namespace
 
 extern volatile std::sig_atomic_t interrupted;
 
@@ -34,8 +34,8 @@ Server::~Server() {
         }
     }
 
-    // Joining waits for workers to finish before clients and clients_mutex
-    // are destroyed.
+    // TODO: study
+    // joining waits for workers to finish before clients and clients_mutex ~
     client_threads.clear();
 
     std::lock_guard lock(clients_mutex);
@@ -55,6 +55,7 @@ int Server::setup() {
         return 1;
     }
 
+    // todo: study
     // set reuse and timeout flags
     int reuse = 1;
     if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0) {
@@ -78,14 +79,16 @@ int Server::setup() {
     server_addr.sin_family = AF_INET;
     server_addr.sin_addr.s_addr = INADDR_ANY;
     server_addr.sin_port = htons(6379);
-    if (bind(server_fd, reinterpret_cast<sockaddr *>(&server_addr), sizeof(server_addr)) != 0) {
+    if (bind(server_fd,
+             reinterpret_cast<sockaddr *>(&server_addr),
+             sizeof(server_addr)) != 0) {
         std::cerr << "Failed to bind to port 6379\n";
         close(server_fd);
         server_fd = -1;
         return 1;
     }
 
-    if (listen(server_fd, 5) != 0) {
+    if (listen(server_fd, 5) != 0) { // accept max 5 client connections
         std::cerr << "listen failed\n";
         close(server_fd);
         server_fd = -1;
@@ -99,8 +102,9 @@ void Server::listenForClients() {
     socklen_t client_addr_len = sizeof(client_addr);
     while (!interrupted) {
         client_addr_len = sizeof(client_addr);
-        int client_fd =
-            accept(server_fd, reinterpret_cast<sockaddr *>(&client_addr), &client_addr_len);
+        int client_fd = accept(server_fd,
+                               reinterpret_cast<sockaddr *>(&client_addr),
+                               &client_addr_len);
         if (client_fd < 0) {
             if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK ||
                 errno == ECONNABORTED)
@@ -136,8 +140,9 @@ int Server::handleClient(int fd) {
             const Command cmd = protocol::parseCommand(buffer, bytes_received);
             RespValue respValue = protocol::processCommand(cmd);
             std::string dump = protocol::dumpResp(respValue);
+            // todo:: study MSG_NOSIGNAL flag
             if (!dump.empty())
-                send(fd, dump.data(), dump.size(), MSG_NOSIGNAL); // todo:: study
+                send(fd, dump.data(), dump.size(), MSG_NOSIGNAL);
         }
     } catch (const std::exception &error) {
         std::fprintf(stderr, "Client error: %s\n", error.what());

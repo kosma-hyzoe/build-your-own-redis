@@ -1,16 +1,16 @@
 #pragma once
 
+#include <mutex>
 #include <string>
 #include <thread>
-#include <mutex>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 #include "common.hpp"
 
-using std::vector;
 using std::string;
+using std::vector;
 class Server {
   public:
     ~Server();
@@ -27,5 +27,4 @@ class Server {
     std::mutex clients_mutex;
 
     int handleClient(int fd);
-
 };

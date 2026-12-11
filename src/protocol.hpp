@@ -37,11 +37,12 @@ namespace errors {
 inline constexpr char invalidLength[] = "Invalid RESP length";
 inline constexpr char invalidArray[] = "Invalid or incomplete RESP array";
 inline constexpr char invalidBulkString[] = "Invalid or incomplete RESP bulk string";
-inline constexpr char echoArgumentCount[] = "ERR wrong number of arguments for 'echo' command";
+inline constexpr char echoArgumentCount[] =
+    "ERR wrong number of arguments for 'echo' command";
 inline constexpr char unknownResponse[] = "ERR unknown error";
-}  // namespace errors
+} // namespace errors
 
 Command parseCommand(const char *buffer, std::size_t bytes_received);
 RespValue processCommand(const Command &command);
 std::string dumpResp(const RespValue &value);
-}  // namespace protocol
+} // namespace protocol

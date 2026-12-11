@@ -5,7 +5,8 @@
   #AlignEscapedNewlinesLeft:                               # default: false
   #AlignOperands:                                          # default: true
   #AlignTrailingComments:                                  # default: true
-  #AllowAllParametersOfDeclarationOnNextLine:              # default: true
+AllowAllArgumentsOnNextLine:                       false   # default: true
+AllowAllParametersOfDeclarationOnNextLine:         false   # default: true
   #AllowShortBlocksOnASingleLine:                          # default: false
   #AllowShortCaseLabelsOnASingleLine:                      # default: false
 AllowShortEnumsOnASingleLine:                      false   # default: true
@@ -21,7 +22,7 @@ BinPackParameters:                                 false   # default: true
   #BreakBeforeBraces:                                      # default: Attach
   #BreakBeforeTernaryOperators:                            # default: true
   #BreakStringLiterals:                                    # default: true
-ColumnLimit:                                       100     # default: 80
+ColumnLimit:                                       90      # default: 80
 ConstructorInitializerAllOnOneLineOrOnePerLine:    true    # default: false
   #ConstructorInitializerIndentWidth:                      # default: 4
   #ContinuationIndentWidth:                                # default: 4
@@ -41,7 +42,7 @@ IndentWidth:                                       4       # default: 2
   #SpaceBeforeAssignmentOperators:                         # default: true
   #SpaceBeforeParens:                                      # default: ControlStatements
   #SpaceBeforeRangeBasedForLoopColon:                      # default: true
-SpacesBeforeTrailingComments:                      2       # default: 1
+#SpacesBeforeTrailingComments:                             # default: 1
   #SpacesInAngles:                                         # default: Never
   #Standard:                                               # default: Auto
   #UseTab:                                                 # default: Never

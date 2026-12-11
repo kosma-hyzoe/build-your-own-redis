@@ -1,5 +1,5 @@
-#include "server.hpp"
 #include "common.hpp"
+#include "server.hpp"
 
 #include <csignal>
 
@@ -10,7 +10,7 @@ void sighandler(int) {
 }
 
 int main() {
-    struct sigaction action {}; // todo: study
+    struct sigaction action{}; // todo: study
     action.sa_handler = sighandler;
     sigemptyset(&action.sa_mask);
     action.sa_flags = 0;

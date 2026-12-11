@@ -4,9 +4,9 @@
 #include <cctype>
 #include <cstddef>
 #include <format>
+#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <stdexcept>
 #include <vector>
 
 namespace protocol {
@@ -34,7 +34,7 @@ RespValue processEcho(const Command &command) {
     result.value = command.args[0];
     return result;
 }
-}  // namespace
+} // namespace
 
 Command parseCommand(const char *buffer, std::size_t bytes_received) {
     Command command;
@@ -56,8 +56,9 @@ Command parseCommand(const char *buffer, std::size_t bytes_received) {
             command.args.emplace_back(sv.substr(0, length));
         sv.remove_prefix(length + 2);
     }
-    std::transform(name.begin(), name.end(), name.begin(),
-                   [](unsigned char c) { return std::toupper(c); });
+    std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) {
+        return std::toupper(c);
+    });
 
     if (name == "PING")
         command.type = CommandType::Ping;
@@ -86,4 +87,4 @@ std::string dumpResp(const RespValue &value) {
         return std::format("+{}\r\n", value.value);
     return std::format("$-{}\r\n", errors::unknownResponse);
 }
-}  // namespace protocol
+} // namespace protocol
