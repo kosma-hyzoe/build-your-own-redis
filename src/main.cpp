@@ -10,10 +10,9 @@ void sighandler(int) {
 }
 
 int main() {
-    struct sigaction action{}; // todo: study
+    struct sigaction action{};
     action.sa_handler = sighandler;
     sigemptyset(&action.sa_mask);
-    action.sa_flags = 0;
     if (sigaction(SIGINT, &action, nullptr) == -1) {
         LOGE("Failed to install SIGINT handler");
         return 1;

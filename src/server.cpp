@@ -30,12 +30,10 @@ Server::~Server() {
     {
         std::lock_guard lock(clients_mutex);
         for (auto client_fd : clients) {
+            // disables socket I/O, unblocks recv() (no more rec/transmissions)
             shutdown(client_fd, SHUT_RDWR);
         }
     }
-
-    // TODO: study
-    // joining waits for workers to finish before clients and clients_mutex ~
     client_threads.clear();
 
     std::lock_guard lock(clients_mutex);
@@ -55,7 +53,6 @@ int Server::setup() {
         return 1;
     }
 
-    // todo: study
     // set reuse and timeout flags
     int reuse = 1;
     if (setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0) {
@@ -65,14 +62,14 @@ int Server::setup() {
         return 1;
     }
 
-    timeval timeout{};
-    timeout.tv_sec = 2;
-    if (setsockopt(server_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
-        std::cerr << "setsockopt failed\n";
-        close(server_fd);
-        server_fd = -1;
-        return 1;
-    }
+    //timeval timeout{};
+    //timeout.tv_sec = 2;
+    //if (setsockopt(server_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
+    //    std::cerr << "setsockopt failed\n";
+    //    close(server_fd);
+    //    server_fd = -1;
+    //    return 1;
+    //}
 
     // bind
     sockaddr_in server_addr{};
@@ -140,9 +137,18 @@ int Server::handleClient(int fd) {
             const Command cmd = protocol::parseCommand(buffer, bytes_received);
             RespValue respValue = protocol::processCommand(cmd, dict_);
             std::string dump = protocol::dumpResp(respValue);
-            // todo:: study MSG_NOSIGNAL flag
-            if (!dump.empty())
-                send(fd, dump.data(), dump.size(), MSG_NOSIGNAL);
+            if (dump.empty())
+                throw std::logic_error("dumpResp returned empty string!");
+
+            auto ret = send(fd, dump.data(), dump.size(), MSG_NOSIGNAL);
+            if (ret == -1) {
+                if (errno == EINTR)
+                    continue;
+                break; // todo: handle other failures
+            }
+            if (ret == 0) {
+                break;
+            }
         }
     } catch (const std::exception &error) {
         std::fprintf(stderr, "Client error: %s\n", error.what());

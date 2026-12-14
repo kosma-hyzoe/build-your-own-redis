@@ -60,7 +60,7 @@ Command parseCommand(const char *buffer, std::size_t bytes_received) {
     if (count == 0 || count > sv.size() / 6) // At least "$0\r\n\r\n", 6 chars
         throw std::invalid_argument(errors::invalidArray);
 
-    for (std::size_t i = 0; i < count; ++i) { // todo: study
+    for (std::size_t i = 0; i < count; ++i) {
         const auto length = readLength(sv, '$');
         if (length > sv.size() || sv.size() - length < 2 ||
             sv.substr(length, 2) != "\r\n")
@@ -75,14 +75,14 @@ Command parseCommand(const char *buffer, std::size_t bytes_received) {
         return std::toupper(c);
     });
 
-    if (name == "PING") // todo make it faster
+    if (name == "GET")
+        command.type = CommandType::Get;
+    else if (name == "SET")
+        command.type = CommandType::Set;
+    else if (name == "PING")
         command.type = CommandType::Ping;
     else if (name == "ECHO")
         command.type = CommandType::Echo;
-    else if (name == "SET")
-        command.type = CommandType::Set;
-    else if (name == "GET")
-        command.type = CommandType::Get;
     return command;
 }
 
@@ -102,14 +102,17 @@ RespValue processCommand(const Command &command, Dict &dict) {
 }
 
 std::string dumpResp(const RespValue &value) {
-    if (value.type == RespValue::Type::NullBulkString)
+    switch (value.type) {
+    case RespValue::Type::NullBulkString:
         return "-1\r\n";
-    if (value.type == RespValue::Type::Error)
+    case RespValue::Type::Error:
         return std::format("-{}\r\n", value.value);
-    if (value.type == RespValue::Type::BulkString)
+    case RespValue::Type::BulkString:
         return std::format("${}\r\n{}\r\n", value.value.size(), value.value);
-    if (value.type == RespValue::Type::SimpleString)
+    case RespValue::Type::SimpleString:
         return std::format("+{}\r\n", value.value);
-    return std::format("$-{}\r\n", errors::unknownResponse);
+    default:
+        return std::format("$-{}\r\n", errors::unknownResponse);
+    }
 }
 } // namespace protocol
