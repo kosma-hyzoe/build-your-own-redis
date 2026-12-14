@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <complex>
 #include <cstddef>
 #include <format>
 #include <stdexcept>
@@ -10,17 +12,31 @@
 #include <vector>
 
 namespace protocol {
+using std::invalid_argument;
+using std::chrono::milliseconds;
+using std::chrono::seconds;
 namespace {
+#define USING_SECONDS 0
+#define USING_MILLISECONDS 1
+bool isNumber(const std::string &s) {
+    return !s.empty() && std::ranges::find_if(s, [](const unsigned char c) {
+                             return !std::isdigit(c);
+                         }) == s.end();
+}
+
+int32_t stringToInt(const std::string &val, const std::exception &e) {
+    try {
+        return std::stoi(val);
+    } catch (const std::exception &) {
+        throw e;
+    }
+}
 std::size_t readLength(std::string_view &sv, char prefix) {
     const auto end = sv.find("\r\n");
     if (sv.empty() || sv.front() != prefix || end == std::string_view::npos)
         throw std::invalid_argument(errors::invalidLength);
-    int length = 0;
-    try {
-        length = std::stoi(std::string(sv.substr(1, end - 1)));
-    } catch (const std::exception &) {
-        throw std::invalid_argument(errors::invalidLength);
-    }
+    const int length = stringToInt(std::string(sv.substr(1, end - 1)),
+                                   std::invalid_argument(errors::invalidLength));
     if (length < 0)
         throw std::invalid_argument(errors::invalidLength);
     sv.remove_prefix(end + 2);
@@ -28,17 +44,40 @@ std::size_t readLength(std::string_view &sv, char prefix) {
 }
 
 RespValue processSet(const Command &command, Dict &dict) {
-    auto res = dict.set(command.args[0], command.args[1]);
-    //if (res.empty())
-    //    return RespValue{RespValue::Type::Null};
-    return RespValue{RespValue::Type::SimpleString, "OK"};
+    Value val{command.args[1]};
+    if (command.args.size() > 2) {
+        milliseconds unit;
+        for (int i = 2; i < command.args.size(); ++i) {
+            auto &arg = command.args[i];
+            if (arg == "PX")
+                unit = milliseconds(1);
+            else if (arg == "EX")
+                unit = milliseconds(1000);
+            else
+                throw invalid_argument(errors::syntaxError);
+
+            if (i + 1 >= command.args.size() || !isNumber(command.args[i + 1]))
+                throw invalid_argument(errors::invalidDuration);
+
+            auto amount =
+                stringToInt(command.args[++i], invalid_argument(errors::invalidDuration));
+
+            val.expiresAt = std::chrono::steady_clock::now() + (unit * amount);
+        }
+    }
+
+    auto res = dict.set(command.args[0], val);
+    // if (res.empty())
+    //     return RespValue{RespValue::Type::Null};
+    return RespValue{.type = RespValue::Type::SimpleString, .value = "OK"};
 }
 
 RespValue processGet(const Command &command, Dict &dict) {
     auto res = dict.get(command.args[0]);
-    if (res.empty())
-        return RespValue{RespValue::Type::NullBulkString};
-    return RespValue{RespValue::Type::BulkString, res};
+    if (res.value.empty() ||
+        (res.expiresAt.has_value() && res.expiresAt < std::chrono::steady_clock::now()))
+        return RespValue{.type = RespValue::Type::NullBulkString};
+    return RespValue{.type = RespValue::Type::BulkString, .value = res.value};
 }
 
 RespValue processEcho(const Command &command) {
@@ -104,7 +143,7 @@ RespValue processCommand(const Command &command, Dict &dict) {
 std::string dumpResp(const RespValue &value) {
     switch (value.type) {
     case RespValue::Type::NullBulkString:
-        return "-1\r\n";
+        return "$-1\r\n";
     case RespValue::Type::Error:
         return std::format("-{}\r\n", value.value);
     case RespValue::Type::BulkString:

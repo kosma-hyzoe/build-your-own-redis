@@ -5,15 +5,15 @@
 #include "Dict.hpp"
 
 #include <utility>
-std::string Dict::set(std::string key, std::string value) {
+Value Dict::set(std::string key, Value value) {
     std::lock_guard lock(dictMutex_);
-    auto ret = dict_.contains(key) ? dict_.at(key) : "";
+    auto ret = dict_.contains(key) ? dict_.at(key) : Value{};
     dict_[key] = std::move(value);
     return ret;
 }
-std::string Dict::get(std::string key) {
+Value Dict::get(std::string key) {
     std::lock_guard lock(dictMutex_);
     if (dict_.find(key) != dict_.end())
         return dict_[key];
-    return "";
+    return Value{};
 }
