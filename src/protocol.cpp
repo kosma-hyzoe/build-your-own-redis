@@ -31,7 +31,7 @@ RespValue processSet(const Command &command, Dict &dict) {
     auto res = dict.set(command.args[0], command.args[1]);
     //if (res.empty())
     //    return RespValue{RespValue::Type::Null};
-    return RespValue{RespValue::Type::BulkString, "OK"};
+    return RespValue{RespValue::Type::SimpleString, "OK"};
 }
 
 RespValue processGet(const Command &command, Dict &dict) {
