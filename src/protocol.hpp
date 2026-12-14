@@ -26,7 +26,7 @@ struct RespValue {
         BulkString,
         Array,
         Integer,
-        Null,
+        NullBulkString,
         Error
     };
 

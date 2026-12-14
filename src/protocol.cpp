@@ -37,8 +37,8 @@ RespValue processSet(const Command &command, Dict &dict) {
 RespValue processGet(const Command &command, Dict &dict) {
     auto res = dict.get(command.args[0]);
     if (res.empty())
-        return RespValue{RespValue::Type::Null};
-    return RespValue{RespValue::Type::SimpleString, res};
+        return RespValue{RespValue::Type::NullBulkString};
+    return RespValue{RespValue::Type::BulkString, res};
 }
 
 RespValue processEcho(const Command &command) {
@@ -97,13 +97,13 @@ RespValue processCommand(const Command &command, Dict &dict) {
     case CommandType::Get:
         return processGet(command, dict);
     default:
-        return RespValue{RespValue::Type::Null};
+        return RespValue{RespValue::Type::NullBulkString};
     }
 }
 
 std::string dumpResp(const RespValue &value) {
-    if (value.type == RespValue::Type::Null)
-        return "_\r\n";
+    if (value.type == RespValue::Type::NullBulkString)
+        return "-1\r\n";
     if (value.type == RespValue::Type::Error)
         return std::format("-{}\r\n", value.value);
     if (value.type == RespValue::Type::BulkString)
