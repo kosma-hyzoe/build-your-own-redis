@@ -138,7 +138,7 @@ int Server::handleClient(int fd) {
                 break;
 
             const Command cmd = protocol::parseCommand(buffer, bytes_received);
-            RespValue respValue = protocol::processCommand(cmd);
+            RespValue respValue = protocol::processCommand(cmd, dict_);
             std::string dump = protocol::dumpResp(respValue);
             // todo:: study MSG_NOSIGNAL flag
             if (!dump.empty())

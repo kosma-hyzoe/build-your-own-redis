@@ -4,12 +4,15 @@
 #include <string>
 #include <vector>
 
+#include "Dict.hpp"
 #include "common.hpp"
 
 enum class CommandType {
     Unknown,
     Ping,
-    Echo
+    Echo,
+    Set,
+    Get
 };
 
 struct Command {
@@ -43,6 +46,6 @@ inline constexpr char unknownResponse[] = "ERR unknown error";
 } // namespace errors
 
 Command parseCommand(const char *buffer, std::size_t bytes_received);
-RespValue processCommand(const Command &command);
+RespValue processCommand(const Command &command, Dict &dict);
 std::string dumpResp(const RespValue &value);
 } // namespace protocol

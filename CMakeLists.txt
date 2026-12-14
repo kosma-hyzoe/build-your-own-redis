@@ -27,7 +27,9 @@ add_executable(redis
         src/server.hpp
         src/common.hpp
         src/protocol.cpp
-        src/protocol.hpp)
+        src/protocol.hpp
+        src/Dict.cpp
+        src/Dict.hpp)
 
 target_link_libraries(redis PRIVATE asio asio::asio)
 target_link_libraries(redis PRIVATE Threads::Threads)

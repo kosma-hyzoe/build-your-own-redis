@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Dict.hpp"
+
 #include <mutex>
 #include <string>
 #include <thread>
@@ -25,6 +27,7 @@ class Server {
     vector<std::jthread> client_threads;
     std::unordered_set<int> clients;
     std::mutex clients_mutex;
+    Dict dict_ = Dict();
 
     int handleClient(int fd);
 };

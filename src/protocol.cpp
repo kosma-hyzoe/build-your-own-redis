@@ -27,6 +27,20 @@ std::size_t readLength(std::string_view &sv, char prefix) {
     return static_cast<std::size_t>(length);
 }
 
+RespValue processSet(const Command &command, Dict &dict) {
+    auto res = dict.set(command.args[0], command.args[1]);
+    //if (res.empty())
+    //    return RespValue{RespValue::Type::Null};
+    return RespValue{RespValue::Type::SimpleString, "OK"};
+}
+
+RespValue processGet(const Command &command, Dict &dict) {
+    auto res = dict.get(command.args[0]);
+    if (res.empty())
+        return RespValue{RespValue::Type::Null};
+    return RespValue{RespValue::Type::SimpleString, res};
+}
+
 RespValue processEcho(const Command &command) {
     if (command.args.size() != 1)
         return RespValue{RespValue::Type::Error, errors::echoArgumentCount};
@@ -40,9 +54,10 @@ Command parseCommand(const char *buffer, std::size_t bytes_received) {
     Command command;
     std::string name;
     std::string_view sv(buffer, bytes_received);
+
+    // parse command name
     const auto count = readLength(sv, '*');
-    // Each bulk string occupies at least "$0\r\n\r\n".
-    if (count == 0 || count > sv.size() / 6)
+    if (count == 0 || count > sv.size() / 6) // At least "$0\r\n\r\n", 6 chars
         throw std::invalid_argument(errors::invalidArray);
 
     for (std::size_t i = 0; i < count; ++i) { // todo: study
@@ -60,25 +75,35 @@ Command parseCommand(const char *buffer, std::size_t bytes_received) {
         return std::toupper(c);
     });
 
-    if (name == "PING")
+    if (name == "PING") // todo make it faster
         command.type = CommandType::Ping;
     else if (name == "ECHO")
         command.type = CommandType::Echo;
+    else if (name == "SET")
+        command.type = CommandType::Set;
+    else if (name == "GET")
+        command.type = CommandType::Get;
     return command;
 }
 
-RespValue processCommand(const Command &command) {
+RespValue processCommand(const Command &command, Dict &dict) {
     switch (command.type) {
     case CommandType::Echo:
         return processEcho(command);
     case CommandType::Ping:
         return RespValue{RespValue::Type::SimpleString, "PONG"};
+    case CommandType::Set:
+        return processSet(command, dict);
+    case CommandType::Get:
+        return processGet(command, dict);
     default:
         return RespValue{RespValue::Type::Null};
     }
 }
 
 std::string dumpResp(const RespValue &value) {
+    if (value.type == RespValue::Type::Null)
+        return "_\r\n";
     if (value.type == RespValue::Type::Error)
         return std::format("-{}\r\n", value.value);
     if (value.type == RespValue::Type::BulkString)
