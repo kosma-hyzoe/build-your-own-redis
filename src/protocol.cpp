@@ -74,10 +74,15 @@ RespValue processSet(const Command &command, Dict &dict) {
 
 RespValue processGet(const Command &command, Dict &dict) {
     auto res = dict.get(command.args[0]);
-    if (res.value.empty() ||
+    if (res.asString() == nullptr) {
+        LOGE("{}: Unexpected nullptr", __func__);
+        return RespValue{.type = RespValue::Type::Error, .value = errors::wrongType};
+    }
+
+    if (res.asString()->empty() ||
         (res.expiresAt.has_value() && res.expiresAt < std::chrono::steady_clock::now()))
         return RespValue{.type = RespValue::Type::NullBulkString};
-    return RespValue{.type = RespValue::Type::BulkString, .value = res.value};
+    return RespValue{.type = RespValue::Type::BulkString, .value = *res.asString()};
 }
 
 RespValue processEcho(const Command &command) {
