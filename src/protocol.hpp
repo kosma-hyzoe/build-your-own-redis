@@ -12,7 +12,8 @@ enum class CommandType {
     Ping,
     Echo,
     Set,
-    Get
+    Get,
+    Rpush
 };
 
 struct Command {

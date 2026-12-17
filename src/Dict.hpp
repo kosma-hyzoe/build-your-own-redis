@@ -9,20 +9,32 @@
 #include <variant>
 #include <vector>
 
-using Data = std::variant<std::string, std::deque<std::string>>;
-struct Value {
+using std::string;
+using std::deque;
+using Data = std::variant<string, deque<string>, std::monostate>;
+struct RedisValue {
     Data value;
     std::optional<std::chrono::steady_clock::time_point> expiresAt;
-
-    std::string *asString() { return std::get_if<std::string>(&value); }
+    [[nodiscard]] bool isString() const { return std::holds_alternative<string>(value); }
+    [[nodiscard]] bool isDeque() const {
+        return std::holds_alternative<deque<string>>(value);
+    }
+    [[nodiscard]] bool isEmpty() const {
+        return std::holds_alternative<std::monostate>(value);
+    }
+    string *asString() { return get_if<string>(&value); }
+    deque<string> *asDeque() { return get_if<deque<string>>(&value);
+    }
 };
 
 class Dict {
-    std::unordered_map<std::string, Value> dict_;
+    std::unordered_map<string, RedisValue> dict_;
 
   public:
-    Value set(std::string key, Value value);
-    Value get(std::string key);
+    RedisValue set(const string& key, RedisValue redVal);
+    size_t rpush(const std::string &key, const string &strVal);
+    RedisValue get(const string &key);
+    bool contains(const string &key);
 
   private:
     std::mutex dictMutex_;
