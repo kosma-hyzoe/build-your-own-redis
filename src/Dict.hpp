@@ -8,9 +8,12 @@
 #include <unordered_map>
 #include <variant>
 #include <vector>
+#include <span>
 
 using std::string;
 using std::deque;
+using std::span;
+using std::optional;
 using Data = std::variant<string, deque<string>, std::monostate>;
 struct RedisValue {
     Data value;
@@ -32,7 +35,7 @@ class Dict {
 
   public:
     RedisValue set(const string& key, RedisValue redVal);
-    size_t rpush(const std::string &key, const string &strVal);
+    std::optional<size_t> rpush(const std::string &key, std::span<const string> values);
     RedisValue get(const string &key);
     bool contains(const string &key);
 

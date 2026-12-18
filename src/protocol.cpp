@@ -103,11 +103,11 @@ RespValue processRpush(const Command &command, Dict &dict) {
 
     auto &key = command.args[0];
     auto &val = command.args[1];
-    const auto ret = dict.rpush(key, val);
-    if (ret == -1)
+    const auto ret = dict.rpush(key, span{command.args}.subspan(1));
+    if (!ret)
         return RespValue{RespValue::Type::Error, errors::wrongType};
 
-    return RespValue{RespValue::Type::Integer, std::to_string(ret)};
+    return RespValue{RespValue::Type::Integer, std::to_string(*ret)};
 }
 } // namespace
 
