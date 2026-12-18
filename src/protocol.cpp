@@ -13,28 +13,30 @@
 
 namespace protocol {
 using std::deque;
+using std::format;
 using std::invalid_argument;
 using std::string;
+using std::vector;
 using std::chrono::milliseconds;
 using std::chrono::seconds;
 using std::chrono::steady_clock;
 
 namespace {
 // helpers
-bool isNumber(const string &s) { // i hate cpp
+bool isNumber(const string& s) { // i hate cpp
     return !s.empty() && std::ranges::find_if(s, [](const unsigned char c) {
                              return !std::isdigit(c);
                          }) == s.end();
 }
 
-int32_t stringToInt(const string &val, const std::exception &e) {
+int32_t stringToInt(const string& val, const std::exception& e) {
     try {
         return std::stoi(val);
-    } catch (const std::exception &) {
+    } catch (const std::exception&) {
         throw e;
     }
 }
-std::size_t readLength(std::string_view &sv, char prefix) {
+std::size_t readLength(std::string_view& sv, char prefix) {
     const auto end = sv.find("\r\n");
     if (sv.empty() || sv.front() != prefix || end == std::string_view::npos)
         throw invalid_argument(errors::invalidLength);
@@ -47,7 +49,7 @@ std::size_t readLength(std::string_view &sv, char prefix) {
 }
 
 // command processing
-RespValue processEcho(const Command &command) {
+RespValue processEcho(const Command& command) {
     if (command.args.size() != 1)
         return RespValue{RespValue::Type::Error, errors::echoArgumentCount};
     auto result = RespValue{RespValue::Type::BulkString};
@@ -55,7 +57,7 @@ RespValue processEcho(const Command &command) {
     return result;
 }
 
-RespValue processSet(const Command &command, Dict &dict) {
+RespValue processSet(const Command& command, Dict& dict) {
     if (command.args.size() <= 1)
         return RespValue{RespValue::Type::Error, std::format(errors::wrongArgCountFmt, "set")};
 
@@ -63,7 +65,7 @@ RespValue processSet(const Command &command, Dict &dict) {
     if (command.args.size() > 2) {
         milliseconds unit;
         for (int i = 2; i < command.args.size(); ++i) {
-            if (auto &arg = command.args[i]; arg == "PX")
+            if (auto& arg = command.args[i]; arg == "PX")
                 unit = milliseconds(1);
             else if (arg == "EX")
                 unit = milliseconds(1000);
@@ -83,7 +85,7 @@ RespValue processSet(const Command &command, Dict &dict) {
     return RespValue{RespValue::Type::SimpleString, "OK"};
 }
 
-RespValue processGet(const Command &command, Dict &dict) {
+RespValue processGet(const Command& command, Dict& dict) {
     auto res = dict.get(command.args[0]);
     if (res.asString()->empty() ||
         (res.expiresAt.has_value() && *res.expiresAt < steady_clock::now()))
@@ -91,20 +93,42 @@ RespValue processGet(const Command &command, Dict &dict) {
     return RespValue{RespValue::Type::BulkString, *res.asString()};
 }
 
-RespValue processRpush(const Command &command, Dict &dict) {
+RespValue processRpush(const Command& command, Dict& dict) {
     if (command.args.size() < 2)
         return RespValue{RespValue::Type::Error, std::format(errors::wrongArgCountFmt, "rpush")};
 
-    auto &key = command.args[0];
+    auto& key = command.args[0];
     const auto ret = dict.rpush(key, span{command.args}.subspan(1));
     if (!ret)
         return RespValue{RespValue::Type::Error, errors::wrongType};
 
     return RespValue{RespValue::Type::Integer, std::to_string(*ret)};
 }
+
+RespValue processLrange(const Command& command, Dict& dict) {
+    if (command.args.size() != 3)
+        return RespValue{RespValue::Type::Error, std::format(errors::wrongArgCountFmt, "lrange")};
+    if (!isNumber(command.args[1]) || !isNumber(command.args[2]))
+        return RespValue{RespValue::Type::Error, errors::bitOffsetInvalid};
+
+    auto& key = command.args[0];
+    const auto beg = std::stoi(command.args[1]);
+    const auto end = std::stoi(command.args[2]);
+    const auto res = dict.lrange(key, beg, end);
+    if (!res)
+        return RespValue{RespValue::Type::Error, errors::wrongType};
+    if (res->empty())
+        return RespValue{.type = RespValue::Type::Array};
+
+    RespValue ret = RespValue{RespValue::Type::Array};
+    for (auto& val : *res)
+        ret.values.emplace_back(RespValue{RespValue::Type::BulkString, val});
+
+    return ret;
+}
 } // namespace
 
-Command parseCommand(const char *buffer, std::size_t bytes_received) {
+Command parseCommand(const char* buffer, std::size_t bytes_received) {
     Command command;
     string name;
     std::string_view sv(buffer, bytes_received);
@@ -134,6 +158,8 @@ Command parseCommand(const char *buffer, std::size_t bytes_received) {
         command.type = CommandType::Set;
     else if (name == "RPUSH")
         command.type = CommandType::Rpush;
+    else if (name == "LRANGE")
+        command.type = CommandType::Lrange;
     else if (name == "PING")
         command.type = CommandType::Ping;
     else if (name == "ECHO")
@@ -141,8 +167,10 @@ Command parseCommand(const char *buffer, std::size_t bytes_received) {
     return command;
 }
 
-RespValue processCommand(const Command &command, Dict &dict) {
+RespValue processCommand(const Command& command, Dict& dict) {
     switch (command.type) {
+    case CommandType::Lrange:
+        return processLrange(command, dict);
     case CommandType::Rpush:
         return processRpush(command, dict);
     case CommandType::Echo:
@@ -158,7 +186,7 @@ RespValue processCommand(const Command &command, Dict &dict) {
     }
 }
 
-string dumpResp(const RespValue &value) {
+string dumpResp(const RespValue& value) {
     switch (value.type) {
     case RespValue::Type::NullBulkString:
         return "$-1\r\n";
@@ -170,8 +198,14 @@ string dumpResp(const RespValue &value) {
         return std::format("+{}\r\n", value.value);
     case RespValue::Type::BulkString:
         return std::format("${}\r\n{}\r\n", value.value.size(), value.value);
+    case RespValue::Type::Array: {
+        string head = format("*{}\r\n", value.values.size());
+        for (auto& val : value.values)
+            head += format("${}\r\n\{}\r\n", val.value.size(), val.value);
+        return head;
+    }
     default:
-        return std::format("$-{}\r\n", errors::unknownResponse);
+        return std::format("-{}\r\n", errors::unknownResponse);
     }
 }
 } // namespace protocol

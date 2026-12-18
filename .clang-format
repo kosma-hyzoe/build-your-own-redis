@@ -35,7 +35,8 @@ IndentWidth:                                       4       # default: 2
 #LineEnding:                                        LF      # default: ???
   #MaxEmptyLinesToKeep:                                    # default: 1
   #NamespaceIndentation:                                   # default: None
-  #PointerAlignment:                                       # default: Right
+PointerAlignment:                                  Left    # default: Right
+ReferenceAlignment:                                Left    # default: Pointer
   #ReflowComments:                                         # default: Always
   #SortIncludes:                                           # default: true
   #SpaceAfterLogicalNot:                                   # default: false

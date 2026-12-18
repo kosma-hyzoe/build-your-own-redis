@@ -13,7 +13,8 @@ enum class CommandType {
     Echo,
     Set,
     Get,
-    Rpush
+    Rpush,
+    Lrange
 };
 
 struct Command {
@@ -112,7 +113,7 @@ inline constexpr char clusterDown[] = "CLUSTERDOWN The cluster is down";
 inline constexpr char tryAgain[] = "TRYAGAIN Multiple keys request during rehashing of slot";
 } // namespace errors
 
-Command parseCommand(const char *buffer, std::size_t bytes_received);
-RespValue processCommand(const Command &command, Dict &dict);
-std::string dumpResp(const RespValue &value);
+Command parseCommand(const char* buffer, std::size_t bytes_received);
+RespValue processCommand(const Command& command, Dict& dict);
+std::string dumpResp(const RespValue& value);
 } // namespace protocol
