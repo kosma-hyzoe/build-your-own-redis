@@ -38,8 +38,8 @@ std::size_t readLength(std::string_view &sv, char prefix) {
     const auto end = sv.find("\r\n");
     if (sv.empty() || sv.front() != prefix || end == std::string_view::npos)
         throw invalid_argument(errors::invalidLength);
-    const int length = stringToInt(string(sv.substr(1, end - 1)),
-                                   invalid_argument(errors::invalidLength));
+    const int length =
+        stringToInt(string(sv.substr(1, end - 1)), invalid_argument(errors::invalidLength));
     if (length < 0)
         throw invalid_argument(errors::invalidLength);
     sv.remove_prefix(end + 2);
@@ -57,15 +57,13 @@ RespValue processEcho(const Command &command) {
 
 RespValue processSet(const Command &command, Dict &dict) {
     if (command.args.size() <= 1)
-        return RespValue{RespValue::Type::Error,
-                         std::format(errors::wrongArgCountFmt, "set")};
+        return RespValue{RespValue::Type::Error, std::format(errors::wrongArgCountFmt, "set")};
 
     RedisValue val{command.args[1]};
     if (command.args.size() > 2) {
         milliseconds unit;
         for (int i = 2; i < command.args.size(); ++i) {
-            auto &arg = command.args[i];
-            if (arg == "PX")
+            if (auto &arg = command.args[i]; arg == "PX")
                 unit = milliseconds(1);
             else if (arg == "EX")
                 unit = milliseconds(1000);
@@ -75,16 +73,13 @@ RespValue processSet(const Command &command, Dict &dict) {
             if (i + 1 >= command.args.size() || !isNumber(command.args[i + 1]))
                 throw invalid_argument(errors::invalidDuration);
 
-            auto amount =
-                stringToInt(command.args[++i], invalid_argument(errors::invalidDuration));
+            auto amount = stringToInt(command.args[++i], invalid_argument(errors::invalidDuration));
 
             val.expiresAt = steady_clock::now() + (unit * amount);
         }
     }
 
     auto res = dict.set(command.args[0], val);
-    // if (res.empty())
-    //     return RespValue{RespValue::Type::Null};
     return RespValue{RespValue::Type::SimpleString, "OK"};
 }
 
@@ -98,11 +93,9 @@ RespValue processGet(const Command &command, Dict &dict) {
 
 RespValue processRpush(const Command &command, Dict &dict) {
     if (command.args.size() < 2)
-        return RespValue{RespValue::Type::Error,
-                         std::format(errors::wrongArgCountFmt, "rpush")};
+        return RespValue{RespValue::Type::Error, std::format(errors::wrongArgCountFmt, "rpush")};
 
     auto &key = command.args[0];
-    auto &val = command.args[1];
     const auto ret = dict.rpush(key, span{command.args}.subspan(1));
     if (!ret)
         return RespValue{RespValue::Type::Error, errors::wrongType};
@@ -123,8 +116,7 @@ Command parseCommand(const char *buffer, std::size_t bytes_received) {
 
     for (std::size_t i = 0; i < count; ++i) {
         const auto length = readLength(sv, '$');
-        if (length > sv.size() || sv.size() - length < 2 ||
-            sv.substr(length, 2) != "\r\n")
+        if (length > sv.size() || sv.size() - length < 2 || sv.substr(length, 2) != "\r\n")
             throw invalid_argument(errors::invalidBulkString);
         if (i == 0)
             name = sv.substr(0, length);

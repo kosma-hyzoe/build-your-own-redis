@@ -13,18 +13,18 @@ RedisValue Dict::set(const std::string &key, RedisValue redVal) {
 }
 
 optional<size_t> Dict::rpush(const string &key, span<const string> values) {
-        std::lock_guard lock(dictMutex_);
-        auto it = dict_.find(key);
+    std::lock_guard lock(dictMutex_);
+    auto it = dict_.find(key);
 
-        if (it == dict_.end()) // emplace().first returns it of emplaced el
-            it = dict_.emplace(key, RedisValue{deque<string>()}).first;
-        else if (!it->second.isDeque())
-            return std::nullopt;
+    if (it == dict_.end()) // emplace().first returns it of emplaced el
+        it = dict_.emplace(key, RedisValue{deque<string>()}).first;
+    else if (!it->second.isDeque())
+        return std::nullopt;
 
-        auto *dq = it->second.asDeque();
-        dq->insert(dq->end(), values.begin(), values.end());
-        return dq->size();
-    }
+    auto *dq = it->second.asDeque();
+    dq->insert(dq->end(), values.begin(), values.end());
+    return dq->size();
+}
 
 RedisValue Dict::get(const std::string &key) {
     std::lock_guard lock(dictMutex_);

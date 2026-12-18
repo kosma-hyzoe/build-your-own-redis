@@ -62,23 +62,22 @@ int Server::setup() {
         return 1;
     }
 
-    //timeval timeout{};
-    //timeout.tv_sec = 2;
-    //if (setsockopt(server_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) < 0) {
-    //    std::cerr << "setsockopt failed\n";
-    //    close(server_fd);
-    //    server_fd = -1;
-    //    return 1;
-    //}
+    // timeval timeout{};
+    // timeout.tv_sec = 2;
+    // if (setsockopt(server_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout,
+    // sizeof(timeout)) < 0) {
+    //     std::cerr << "setsockopt failed\n";
+    //     close(server_fd);
+    //     server_fd = -1;
+    //     return 1;
+    // }
 
     // bind
     sockaddr_in server_addr{};
     server_addr.sin_family = AF_INET;
     server_addr.sin_addr.s_addr = INADDR_ANY;
     server_addr.sin_port = htons(6379);
-    if (bind(server_fd,
-             reinterpret_cast<sockaddr *>(&server_addr),
-             sizeof(server_addr)) != 0) {
+    if (bind(server_fd, reinterpret_cast<sockaddr *>(&server_addr), sizeof(server_addr)) != 0) {
         std::cerr << "Failed to bind to port 6379\n";
         close(server_fd);
         server_fd = -1;
@@ -99,12 +98,10 @@ void Server::listenForClients() {
     socklen_t client_addr_len = sizeof(client_addr);
     while (!interrupted) {
         client_addr_len = sizeof(client_addr);
-        int client_fd = accept(server_fd,
-                               reinterpret_cast<sockaddr *>(&client_addr),
-                               &client_addr_len);
+        int client_fd =
+            accept(server_fd, reinterpret_cast<sockaddr *>(&client_addr), &client_addr_len);
         if (client_fd < 0) {
-            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK ||
-                errno == ECONNABORTED)
+            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK || errno == ECONNABORTED)
                 continue;
             LOGE("accept failed: {}", std::strerror(errno));
             break;

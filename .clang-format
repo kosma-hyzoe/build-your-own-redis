@@ -22,7 +22,7 @@ BinPackParameters:                                 false   # default: true
   #BreakBeforeBraces:                                      # default: Attach
   #BreakBeforeTernaryOperators:                            # default: true
   #BreakStringLiterals:                                    # default: true
-ColumnLimit:                                       90      # default: 80
+ColumnLimit:                                       100     # default: 80
 ConstructorInitializerAllOnOneLineOrOnePerLine:    true    # default: false
   #ConstructorInitializerIndentWidth:                      # default: 4
   #ContinuationIndentWidth:                                # default: 4
